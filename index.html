@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>To-Do List</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#17212b;--mute:#5d6b79;--line:#dde3e9;--acc:#0f766e;--on:#fff;--hi:#c2354a;--med:#a86500;--low:#3b6fb6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10161d;--card:#18212b;--ink:#e8eef4;--mute:#9aa9b8;--line:#2b3744;--acc:#4fd1c0;--on:#08201d;--hi:#ff7d90;--med:#f0ae4a;--low:#7db0f5;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10161d;--card:#18212b;--ink:#e8eef4;--mute:#9aa9b8;--line:#2b3744;--acc:#4fd1c0;--on:#08201d;--hi:#ff7d90;--med:#f0ae4a;--low:#7db0f5;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:28px 16px 80px}
+header,.row,.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{margin:0;font-size:2rem;flex:1;letter-spacing:-.02em}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+button{cursor:pointer}button.primary{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.progress{margin:18px 0}.progress p{margin:0 0 6px;color:var(--mute)}
+.bar{height:6px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .5s}
+.title{flex:1 1 100%}#tabs{margin:12px 0;border-bottom:1px solid var(--line);flex-wrap:nowrap;overflow-x:auto;gap:0;scrollbar-width:thin;-webkit-overflow-scrolling:touch}#tabs button{flex:none}#tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;white-space:nowrap}#tabs [aria-pressed=true]{border-bottom-color:var(--acc)}textarea{flex:1 1 100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.notes{font-size:.85rem;color:var(--mute);white-space:pre-wrap}
+.tools{margin:20px 0 8px}.tools input{flex:1 1 180px}
+[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:700}
+ul{list-style:none;padding:0;margin:8px 0;background:var(--card);border-radius:12px}
+li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-top:1px solid var(--line);transition:opacity .4s,transform .4s}
+li:first-child{border:0}
+.check{width:24px;height:24px;flex:none;padding:0;border:2px solid var(--c);border-radius:50%;line-height:1;font-weight:700}
+.done .check,.finishing .check{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.finishing{opacity:.35;transform:translateX(10px)}.finishing .check{animation:pop .4s}
+@keyframes pop{50%{transform:scale(1.4)}}
+.body{flex:1;min-width:0;overflow-wrap:anywhere}.meta{font-size:.85rem;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap}
+.pri{color:var(--c);font-weight:500}.late{color:var(--hi);font-weight:700}
+.name{background:linear-gradient(currentColor,currentColor) 0 55%/0 1px no-repeat;transition:background-size .3s}
+.done .name,.finishing .name{background-size:100% 1px;color:var(--mute)}
+li button.act{border:0;background:none;color:var(--mute);padding:2px 4px;font-size:.85rem}
+li form{flex:1}
+.empty{display:block;color:var(--mute);text-align:center;padding:32px}
+#note{color:var(--mute);font-size:.85rem}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;display:flex;gap:12px;align-items:center;width:max-content;max-width:92%}
+#toast button{background:none;color:inherit;border-color:currentColor;padding:2px 10px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>To-do</h1><button id="export">Export JSON</button><button id="import">Import JSON</button><button id="sync" title="Click to set up sync" aria-live="polite"></button><button id="theme"></button><input id="file" type="file" accept=".json,application/json" hidden></header>
+<div class="progress"><p id="ptext"></p><div class="bar" role="progressbar" aria-label="Completed today" aria-valuemin="0" aria-valuemax="100"><i id="fill"></i></div></div>
+<div id="add"></div>
+<div class="tools">
+<input id="q" type="search" placeholder="Search tasks" aria-label="Search tasks">
+<select id="sort" aria-label="Sort by"><option value="due">Sort by due date</option><option value="pri">Sort by priority</option></select>
+</div>
+<nav class="row" id="tabs" aria-label="Categories"></nav>
+<div class="row" id="status"></div>
+<ul id="list"></ul>
+<p id="note"></p>
+</main>
+<div id="toast" role="status" hidden></div>
+<script>
+const $=id=>document.getElementById(id), KEY='todo.tasks', PRI=['High','Medium','Low'], COL=['var(--hi)','var(--med)','var(--low)'];
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}}};
+let tasks=new Map(), editing=null, status='active', tab='', toastT;
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+const day=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const cats=()=>[...new Set(['Work','Personal','Errands',...[...tasks.values()].map(t=>t.cat)])];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+function toast(msg,label,fn){clearTimeout(toastT);const t=$('toast');t.replaceChildren(msg);
+ if(fn)t.append(el('button',{textContent:label,onclick(){t.hidden=true;fn()}}));t.hidden=false;toastT=setTimeout(()=>t.hidden=true,6000)}
+
+function persist(){
+ if(!store.set(KEY,JSON.stringify([...tasks.values()])))toast('This browser is blocking storage. Export a backup before closing.');
+}
+function save(id,task){
+ task?tasks.set(id,task):tasks.delete(id);
+ persist();mark(id);
+}
+
+// Sync with Google Sheets
+const URLKEY='todo.syncUrl', PENDKEY='todo.pending';
+let syncUrl=store.get(URLKEY)||'', pending={}, pulled=false, busy=false, timer, stamp=Date.now();
+try{pending=JSON.parse(store.get(PENDKEY))||{}}catch{}
+const keep=()=>store.set(PENDKEY,JSON.stringify(pending));
+const show=text=>$('sync').textContent=text;
+function mark(id){pending[id]=++stamp;keep();clearTimeout(timer);timer=setTimeout(sync,500)}
+
+const toSheet=t=>({id:t.id,text:t.title,category:t.cat,priority:PRI[t.pri],dueDate:t.due,dueTime:t.time||'',completed:!!t.doneAt,notes:t.notes||'',completedAt:t.doneAt||'',createdAt:t.made});
+// Sheets may turn a due date into "Fri Dec 25 2026 00:00:00 GMT…"
+function isoDate(v){
+ const m=/^\w{3} (\w{3}) (\d\d) (\d{4})/.exec(v||'');
+ return m?`${m[3]}-${String('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1])/3+1).padStart(2,'0')}-${m[2]}`:v;
+}
+function fromSheet(r,i){
+ const old=tasks.get(String(r.id)), done=r.completed===true||String(r.completed).toUpperCase()==='TRUE';
+ return clean({id:String(r.id),title:String(r.text),cat:r.category,pri:PRI.indexOf(r.priority),due:isoDate(r.dueDate),time:r.dueTime??old?.time,notes:r.notes,
+  made:r.createdAt||old?.made||i+1,doneAt:done?+r.completedAt||old?.doneAt||1:0});
+}
+
+async function api(url,options){
+ const res=await fetch(url,{signal:AbortSignal.timeout(20000),...options});
+ const data=await res.json();
+ if(!res.ok||data.error)throw new Error(data.error||res.status);
+ return data;
+}
+
+async function sync(){
+ if(!syncUrl)return show('Set up sync');
+ if(busy)return;
+ if(!navigator.onLine){pulled=false;return show('Offline')}
+ busy=true;show('Syncing...');const url=syncUrl;
+ try{
+  if(!pulled){
+   let data=await api(url);
+   // A script that replies with a plain list: an empty one means "not saved yet" only on first connect.
+   if(Array.isArray(data))data={tasks:data,saved:data.length>0||store.get('todo.linked')===url};
+   if(url===syncUrl){
+    if(!Array.isArray(data.tasks))throw new Error('Unexpected reply');
+    if(data.saved){
+     const next=new Map(data.tasks.map((r,i)=>fromSheet(r,i)).filter(Boolean).map(t=>[t.id,t]));
+     for(const id in pending)tasks.has(id)?next.set(id,tasks.get(id)):next.delete(id);
+     tasks=next;persist();render();
+    }else for(const id of tasks.keys())pending[id]=++stamp;
+    keep();pulled=true;store.set('todo.linked',url);
+   }
+  }
+  while(url===syncUrl&&Object.keys(pending).length){
+   const sent={...pending};
+   await api(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify([...tasks.values()].map(toSheet))});
+   for(const id in sent)if(pending[id]===sent[id])delete pending[id];
+   keep();
+  }
+  show('Synced');
+ }catch(e){pulled=false;show(navigator.onLine&&e.name!=='TypeError'?'Sync error':'Offline');
+  toast(e.name==='SyntaxError'?'Google sent a web page, not data. Check the /exec URL and that access is set to Anyone.':e.name==='TimeoutError'?'Google took too long to reply. Reload to retry.':e.name==='TypeError'?'Couldn’t reach the script. Check your connection, the URL and that access is Anyone.':'Sync failed: '+e.message)}
+ busy=false;
+ if(url!==syncUrl)sync();
+}
+
+$('sync').onclick=()=>{
+ const input=prompt('Paste your Web App URL (leave blank to turn sync off)',syncUrl);
+ if(input===null)return;
+ const url=input.trim();
+ if(url&&!url.startsWith('https://script.google.com/'))return toast('Use the Web App URL that starts with https://script.google.com/');
+ if(url!==syncUrl){for(const id of tasks.keys())pending[id]=++stamp;keep();pulled=false}
+ syncUrl=url;store.set(URLKEY,url);sync();
+};
+addEventListener('online',sync);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!busy){pulled=false;sync()}});
+addEventListener('offline',()=>{pulled=false;show(syncUrl?'Offline':'Set up sync')});
+
+function load(){
+ const raw=store.get(KEY);
+ try{tasks=new Map(JSON.parse(raw||'[]').map(clean).filter(Boolean).map(t=>[t.id,t]))}
+ catch{store.set(KEY+'.damaged',raw);toast('Saved tasks couldn’t be read. Import a backup to restore them.')}
+}
+
+function form(task,done){
+ const title=el('input',{className:'title',placeholder:'What needs doing?',required:true,maxLength:300,value:task?.title||''});title.setAttribute('aria-label','Task');
+ const cat=el('select',{ariaLabel:'Category'}), other=el('input',{placeholder:'Category name',ariaLabel:'New category name',hidden:true,maxLength:40});
+ const fill=v=>{cat.replaceChildren(...cats().map(c=>new Option(c,c)),new Option('New category…',''));cat.value=v};
+ fill(task?.cat||'Personal');cat.onchange=()=>{other.hidden=cat.value!=='';other.required=!other.hidden};
+ const pri=el('select',{ariaLabel:'Priority'},...PRI.map((p,i)=>new Option(p+' priority',i)));pri.value=task?.pri??1;
+ const due=el('input',{type:'date',ariaLabel:'Due date',value:task?.due||''});
+ const time=el('input',{type:'time',ariaLabel:'Due time',value:task?.time||''});
+ const notes=el('textarea',{placeholder:'Notes (optional)',ariaLabel:'Notes',rows:2,maxLength:2000,value:task?.notes||''});
+ const f=el('form',{},el('div',{className:'row'},title,cat,other,pri,due,time,notes,el('button',{className:'primary',textContent:task?'Save changes':'Add task'})));
+ if(task)f.firstChild.append(el('button',{type:'button',textContent:'Cancel',onclick:()=>done(null)}));
+ f.onsubmit=e=>{e.preventDefault();const name=title.value.trim(), c=cat.value||other.value.trim();if(!name||!c)return;
+  done({id:task?.id||uid(),title:name,cat:c,pri:+pri.value,due:due.value||(time.value?day():''),time:time.value,notes:notes.value.trim(),doneAt:task?.doneAt||0,made:task?.made||Date.now()});
+  if(!task){title.value='';due.value='';time.value='';notes.value='';fill(c);other.value='';other.hidden=true;other.required=false;title.focus()}};
+ return f;
+}
+
+function row(t){
+ const li=el('li',{className:t.doneAt?'done':''});li.style.setProperty('--c',COL[t.pri]);
+ if(editing===t.id){li.append(form(t,n=>{editing=null;if(n)save(n.id,{...n,doneAt:tasks.get(t.id)?.doneAt||0});render(true)}));return li}
+ const check=el('button',{className:'check',textContent:t.doneAt?'✓':'',ariaLabel:(t.doneAt?'Mark as active: ':'Mark as complete: ')+t.title});
+ check.onclick=()=>{check.disabled=true;if(!t.doneAt){li.classList.add('finishing');check.textContent='✓'}
+  setTimeout(()=>{const now=tasks.get(t.id);if(now){save(t.id,{...now,doneAt:t.doneAt?0:Date.now()});render();toast(t.doneAt?'Task restored.':'Moved to Archive.','Undo',()=>{save(t.id,now);render()})}},t.doneAt?0:450)};
+ const meta=el('div',{className:'meta'},el('span',{className:'pri',textContent:PRI[t.pri]}),el('span',{textContent:t.cat}));
+ if(t.due){const late=!t.doneAt&&(t.due<day()||(t.due===day()&&!!t.time&&t.time<new Date().toTimeString().slice(0,5)));meta.append(el('span',{className:late?'late':'',textContent:(late?'Overdue, ':'Due ')+(t.due===day()?'today':new Date(t.due+'T00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}))+(t.time?' at '+t.time:'')}))}
+ li.append(check,el('div',{className:'body'},el('div',{},el('span',{className:'name',textContent:t.title})),meta,el('div',{className:'notes',textContent:t.notes||''})),
+  el('button',{className:'act',textContent:'Edit',onclick(){editing=t.id;render(true)}}),
+  el('button',{className:'act',textContent:'Delete',onclick(){save(t.id,null);render();toast('Task deleted.','Undo',()=>{save(t.id,t);render()})}}));
+ return li;
+}
+
+function render(force){
+ const all=[...tasks.values()], today=day();
+ const done=all.filter(t=>t.doneAt&&day(new Date(t.doneAt))===today).length;
+ const left=all.filter(t=>!t.doneAt&&t.due&&t.due<=today).length, pct=done?Math.round(done/(done+left)*100):0;
+ $('ptext').textContent=left?`${done} completed today, ${left} more due by today`:done?`${done} completed today. Nothing else is due.`:'Nothing completed yet today';
+ $('fill').style.width=pct+'%';$('fill').parentNode.setAttribute('aria-valuenow',pct);
+ if(tab&&!cats().includes(tab))tab='';
+ $('tabs').replaceChildren(...['',...cats()].map(c=>el('button',{textContent:`${c||'All'} (${all.filter(t=>!t.doneAt&&(!c||t.cat===c)).length})`,ariaPressed:String(c===tab),onclick(){tab=c;editing=null;render(true)}})));
+ for(const b of $('status').children)b.ariaPressed=b.dataset.s===status;
+ if(editing&&!tasks.has(editing))editing=null;
+ if(editing&&!force)return;
+ const q=$('q').value.trim().toLowerCase(), by=$('sort').value, d=t=>(t.due||'9999')+(t.time||'99');
+ const shown=all.filter(t=>(status==='done')===!!t.doneAt&&(!tab||t.cat===tab)&&(t.title+' '+(t.notes||'')).toLowerCase().includes(q))
+  .sort((a,b)=>!!a.doneAt-!!b.doneAt||(status==='done'?b.doneAt-a.doneAt:0)||(by==='pri'?a.pri-b.pri||d(a).localeCompare(d(b)):d(a).localeCompare(d(b))||a.pri-b.pri)||a.made-b.made);
+ $('list').replaceChildren(...shown.map(row));
+ if(!shown.length)$('list').append(el('li',{className:'empty',textContent:status==='done'?'No archived tasks here.':'No active tasks here. Add one above, or check the other tabs.'}));
+}
+
+const clean=t=>t&&typeof t.title==='string'&&t.title.trim()?{id:/^[\w-]{1,60}$/.test(t.id)?t.id:uid(),title:t.title.slice(0,300),cat:String(t.cat||'Personal').slice(0,40),pri:[0,1,2].includes(t.pri)?t.pri:1,due:/^\d{4}-\d\d-\d\d$/.test(t.due)?t.due:'',time:/^\d\d:\d\d$/.test(t.time)?t.time:'',doneAt:+t.doneAt||0,made:+t.made||Date.now(),notes:String(t.notes||'').slice(0,2000)}:null;
+
+for(const [s,label] of [['active','Active'],['done','Archive']]){const b=el('button',{textContent:label,onclick(){status=s;editing=null;render(true)}});b.dataset.s=s;$('status').append(b)}
+for(const id of ['q','sort'])$(id).addEventListener(id==='q'?'input':'change',()=>{editing=null;render(true)});
+
+const root=document.documentElement;
+const isDark=()=>root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+const label=()=>$('theme').textContent=isDark()?'Light mode':'Dark mode';
+if(store.get('todo.theme'))root.dataset.theme=store.get('todo.theme');label();
+$('theme').onclick=()=>{root.dataset.theme=isDark()?'light':'dark';store.set('todo.theme',root.dataset.theme);label()};
+
+$('export').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify([...tasks.values()],null,2)],{type:'application/json'}));
+ const link=el('a',{href:url,download:`todo-backup-${day()}.json`});
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ try{const list=JSON.parse(await e.target.files[0].text()).map(clean).filter(Boolean);if(!list.length)throw 0;
+  for(const t of list)save(t.id,t);render(true);toast(`Imported ${list.length} tasks.`)}
+ catch{toast('No tasks found. Choose a backup file exported from this app.')}
+ e.target.value=''};
+
+$('tabs').addEventListener('wheel',e=>{const n=$('tabs');if(n.scrollWidth>n.clientWidth&&e.deltaY){n.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
+setInterval(()=>render(),60000);
+load();
+$('add').append(form(null,t=>{save(t.id,t);render()}));
+$('note').textContent='Tasks are saved automatically in this browser. Export a backup now and then.';
+addEventListener('storage',e=>{if(e.key===KEY){load();render()}});
+render();
+sync();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
